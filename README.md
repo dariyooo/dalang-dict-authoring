@@ -36,6 +36,11 @@ uv run scripts/sync_yomitan_schemas.py
 
 ## Development
 
+This repo is worked on inside the DaLang monorepo, as its submodule `modules/dalang/dalang-dict-authoring`; there is no
+separate clone. Every change to the formats, the schemas, the package or the template is made there: `git switch main`
+in the submodule first (DaLang checks it out detached at a tag), commit and push here, and after a release DaLang commits
+the new tag as its pointer.
+
 ``` bash
 uv run ruff check .          # lint
 uv run ruff format .         # format
