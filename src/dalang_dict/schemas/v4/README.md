@@ -26,11 +26,11 @@ Sample: [japanese-vocabulary-audio-dakanji](https://github.com/dariyooo/japanese
 
 Sample: [tatoeba-examples-dalang](https://github.com/dariyooo/tatoeba-examples-dalang)
 
-## Assets
-
-Files the apps download as they are, without zip and index:
+## Deinflection rules
 
 * [Deinflection rules](dakanji/deinflection-rules/README.md): `{language}-transforms.json`
+
+Sample: [deinflection-rules-dalang](https://github.com/dariyooo/deinflection-rules-dalang)
 
 ## Conversion
 

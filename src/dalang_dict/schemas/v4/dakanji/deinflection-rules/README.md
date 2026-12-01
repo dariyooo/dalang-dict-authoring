@@ -1,7 +1,8 @@
-# Deinflection rules (asset `yomitan-deinflection-rules`)
+# Deinflection rules (format `dakanji-deinflection-rules`)
 
-Yomitan's deinflection rules as JSON, one `{language}-transforms.json` per language. The apps download them as they
-are (no zip, no index) and use them for deconjugation.
+A dictionary archive of Yomitan's deinflection rules: `index.json` (with `minimumDaLangVersion`) and exactly one
+`{language}-transforms.json`, the rules of one language. DaLang imports it like any dictionary and uses it for
+deconjugation.
 
 ## Schema
 

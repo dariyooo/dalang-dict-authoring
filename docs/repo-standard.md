@@ -21,7 +21,7 @@ New repos are created from the Copier template in this repo (see [README](../REA
   Variants (languages, audio formats) are `{asset}-{variant}.zip`.
   A `dakanji-dictionary` variant of a Yomitan dictionary (e.g. with a manual) is `{asset}-dadb.zip`.
 * Names the apps download are kept, even when they do not follow these rules: e.g. `krad-radk-dadb.zip`,
-  which DaKanji's database build downloads, or the `{language}-transforms.json` [assets](#assets).
+  which DaKanji's database build downloads, or the `{language}-transforms.zip` of the deinflection rules.
 
 ## Layout
 
@@ -98,25 +98,13 @@ and the manifest records it:
 | `dakanji-audio` | the apps | `yomitan_index.json`, audio files named `Term [Reading] (Pitch).ext`, or `index.json` / `entries.json` mapping them |
 | `dakanji-radicals` | the apps | `index.json`, one radk JSON (`radicals` with their `strokeCount`) and one krad JSON (`kanji` with their radicals), named so they contain `radk` / `krad` |
 | `dakanji-stroke-order` | the apps | `index.json`, KanjiVG `.svg` files |
+| `dakanji-deinflection-rules` | the apps' deconjugation | `index.json`, one `{language}-transforms.json` converted from Yomitan's `*-transforms.js`: `language`, `conditions`, `transforms` with `suffix` / `prefix` / `wholeWord` rules (`inflected`, `base`, `conditionsIn`, `conditionsOut`) |
 
 * Audio files (`aac mp3 ogg opus flac wav`, lowercase) are always in `audios/`, everything else in the zip root.
 * A manual is only read in a `dakanji-dictionary`.
+* Rules of other types in a transforms file (Yomitan's regex rules, `other`) are allowed but skipped by the apps.
 * See the DaLang authoring manual for the entry layouts.
   The formats cover every archive type DaLang imports.
-
-## Assets
-
-Files the apps download as they are, without zip and index (e.g. at startup), are assets.
-`dalang_dict.package_assets(name, files, format)` validates them, copies them into `out/` under their release names
-and writes `out/{name}.manifest.json`, so they are released only when they change, like dictionaries.
-
-| Format | Used by | Files |
-|---|---|---|
-| `yomitan-deinflection-rules` | the apps' deconjugation | `{language}-transforms.json` converted from Yomitan's `*-transforms.js`: `language`, `conditions`, `transforms` with `suffix` / `prefix` / `wholeWord` rules (`inflected`, `base`, `conditionsIn`, `conditionsOut`) |
-
-* Rules of other types (Yomitan's regex rules, `other`) are allowed but skipped by the apps,
-  the manifest counts them as `{file} (unsupported)`.
-* Asset names are what the apps look for, so they never change.
 
 ## Packaging
 
