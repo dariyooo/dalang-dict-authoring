@@ -1,6 +1,5 @@
-"""Writing bank files, packaging them as dictionary zips into out/ and copying assets into out/."""
+"""Writing bank files and packaging them as dictionary zips into out/."""
 
-import datetime
 import hashlib
 import json
 import os
@@ -8,7 +7,6 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from dalang_dict.index import REVISION_ENV
 from dalang_dict.sources import used_sources
 from dalang_dict.validate import (
     BANK_FILE,
@@ -17,11 +15,10 @@ from dalang_dict.validate import (
     SCHEMA_VERSION,
     SVG_EXTENSION,
     TEXT_BANK_FILE,
-    get_asset_format,
+    TRANSFORMS_FILE,
     get_format,
     is_audio_file,
     list_files,
-    validate_assets,
     validate_dictionary_dir,
 )
 
@@ -48,8 +45,8 @@ def write_banks(banks: dict[str, list], directory: Path, chunk_size: int = BANK_
 
 
 def count_entries(files: dict[str, Path]) -> dict[str, int]:
-    """Entries per bank (summed over its files, a text bank has one per line), audio and SVG files and,
-    for radicals, the radicals and kanji."""
+    """Entries per bank (summed over its files, a text bank has one per line), audio and SVG files, the rules
+    of a transforms file and, for radicals, the radicals and kanji."""
     entries: dict[str, int] = {}
     for arcname, path in files.items():
         if match := BANK_FILE.match(arcname):
@@ -60,6 +57,9 @@ def count_entries(files: dict[str, Path]) -> dict[str, int]:
             bank, count = "audios", 1
         elif arcname.endswith(SVG_EXTENSION):
             bank, count = "svgs", 1
+        elif TRANSFORMS_FILE.match(arcname):
+            transforms = json.loads(path.read_text(encoding="utf-8"))["transforms"].values()
+            bank, count = "rules", sum(len(transform["rules"]) for transform in transforms)
         elif RADK_PATTERN in arcname:
             bank, count = "radicals", len(json.loads(path.read_text(encoding="utf-8"))["radicals"])
         elif KRAD_PATTERN in arcname:
@@ -158,36 +158,3 @@ def package_dictionary(
 
     print(f"Exported {sum(manifest['entries'].values())} entries to '{zip_path}'.")
     return zip_path
-
-
-def package_assets(
-    package_name: str,
-    files: dict[str, Path],
-    format: str,
-    sources: dict[str, dict] | None = None,
-    out_dir: Path = DEFAULT_OUT_DIR,
-) -> list[Path]:
-    """Validates asset files of `format` (see `validate.ASSET_FORMATS`) and copies them into out/ as they are.
-
-    Assets are files the apps download without zip and index (e.g. deinflection rules), `files` maps their release
-    names to paths. `out/{package_name}.manifest.json` holds the content hash, counts and sources like the manifest
-    of a dictionary, so assets are only released when they change. The revision is the release tag (from the
-    environment) or today. Returns the paths in out/.
-    """
-    asset_format = get_asset_format(format)
-    validate_assets(files, format)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for name, path in sorted(files.items()):
-        shutil.copyfile(path, out_dir / name)
-        paths.append(out_dir / name)
-    manifest = {
-        "format": format,
-        "revision": os.environ.get(REVISION_ENV) or datetime.date.today().isoformat(),
-        "contentSha256": _content_sha256(files),
-        "entries": asset_format.count(files),
-        "sources": used_sources() if sources is None else sources,
-    }
-    _write_manifest(out_dir, package_name, manifest)
-    print(f"Exported {len(paths)} {format} files to '{out_dir}'.")
-    return paths

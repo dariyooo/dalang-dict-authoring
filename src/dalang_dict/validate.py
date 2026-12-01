@@ -1,9 +1,8 @@
-"""Validation of dictionaries (see `FORMATS`) and assets (see `ASSET_FORMATS`), one set of rules per format.
+"""Validation of dictionaries (see `FORMATS`), one set of rules per format.
 
 Every dictionary format checks the layout DaLang's importer expects (which files, where) and validates its files
 against the schemas of the latest DaLang version (schemas/v*/, see schemas/README.md): Yomitan's in yomitan/,
 DaKanji's own in dakanji/.
-Assets are files the apps download as they are (no zip, no index), their formats check what the apps read.
 """
 
 import functools
@@ -60,6 +59,8 @@ KRAD_SCHEMA = "dakanji/radicals/krad-schema.json"
 TRANSFORMS_SCHEMA = "dakanji/deinflection-rules/transforms-schema.json"
 BANK_FILE = re.compile(r"^(?P<bank>[a-z_]+)_\d+\.json$")
 TEXT_BANK_FILE = re.compile(r"^example_text_bank_\d+\.txt$")
+# Yomitan's deinflection rules as written by converting its `*-transforms.js` files
+TRANSFORMS_FILE = re.compile(r"^[a-z]+(-[a-z]+)*-transforms\.json$")
 
 AUDIO_DIR = "audios"
 AUDIO_EXTENSIONS = {".aac", ".mp3", ".ogg", ".opus", ".flac", ".wav"}
@@ -203,6 +204,30 @@ def _check_dakanji_stroke_order(directory: Path, files: list[str]) -> None:
     _reject_unexpected(set(files) - set(svgs) - {"index.json"}, hint="")
 
 
+def _check_transforms(name: str, rules: dict) -> None:
+    """Checks one transforms file against its schema and that every condition it uses is defined."""
+    _validate_data(rules, TRANSFORMS_SCHEMA, name)
+    conditions = rules["conditions"]
+    for key, condition in conditions.items():
+        if not set(condition.get("subConditions", [])) <= conditions.keys():
+            raise ValueError(f"Condition '{key}' in '{name}' has unknown sub conditions")
+    for key, transform in rules["transforms"].items():
+        for rule in transform["rules"]:
+            used = set(rule.get("conditionsIn", []) + rule.get("conditionsOut", []))
+            if not used <= conditions.keys():
+                raise ValueError(f"A rule of '{key}' in '{name}' uses unknown conditions: {sorted(used)}")
+
+
+def _check_dakanji_deinflection_rules(directory: Path, files: list[str]) -> None:
+    _root_files(files)
+    transforms = [name for name in files if name != "index.json"]
+    if len(transforms) != 1:
+        raise ValueError(f"Need exactly one '{{language}}-transforms.json' file, found {transforms}")
+    if not TRANSFORMS_FILE.match(transforms[0]):
+        raise ValueError(f"'{transforms[0]}' is not named '{{language}}-transforms.json'")
+    _check_transforms(transforms[0], _load(directory / transforms[0]))
+
+
 @dataclass(frozen=True)
 class Format:
     index_file: str
@@ -217,6 +242,7 @@ FORMATS = {
     "dakanji-audio": Format("yomitan_index.json", _check_dakanji_audio),
     "dakanji-radicals": Format("index.json", _check_dakanji_radicals),
     "dakanji-stroke-order": Format("index.json", _check_dakanji_stroke_order),
+    "dakanji-deinflection-rules": Format("index.json", _check_dakanji_deinflection_rules),
 }
 
 
@@ -233,67 +259,3 @@ def validate_dictionary_dir(directory: Path, format: str = "yomitan") -> None:
     _validate_json(index_path, INDEX_SCHEMA)
     _validate_json(index_path, INDEX_EXTENSION_SCHEMA)
     dictionary_format.check(directory, list_files(directory))
-
-
-# Yomitan's deinflection rules as written by converting its `*-transforms.js` files
-TRANSFORMS_FILE = re.compile(r"^[a-z]+(-[a-z]+)*-transforms\.json$")
-# Rule types DaLang reads, it skips the others (regex rules Yomitan names `other`)
-SUPPORTED_RULE_TYPES = {"suffix", "prefix", "wholeWord"}
-
-
-def _check_transforms(name: str, rules: dict) -> None:
-    """Checks one transforms file against its schema and that every condition it uses is defined."""
-    _validate_data(rules, TRANSFORMS_SCHEMA, name)
-    conditions = rules["conditions"]
-    for key, condition in conditions.items():
-        if not set(condition.get("subConditions", [])) <= conditions.keys():
-            raise ValueError(f"Condition '{key}' in '{name}' has unknown sub conditions")
-    for key, transform in rules["transforms"].items():
-        for rule in transform["rules"]:
-            used = set(rule.get("conditionsIn", []) + rule.get("conditionsOut", []))
-            if not used <= conditions.keys():
-                raise ValueError(f"A rule of '{key}' in '{name}' uses unknown conditions: {sorted(used)}")
-
-
-def _check_deinflection_rules(files: dict[str, Path]) -> None:
-    for name, path in files.items():
-        if not TRANSFORMS_FILE.match(name):
-            raise ValueError(f"'{name}' is not named '{{language}}-transforms.json'")
-        _check_transforms(name, _load(path))
-
-
-def count_rules(files: dict[str, Path]) -> dict[str, int]:
-    """Rules per transforms file, plus the rules DaLang skips (`{file} (unsupported)`) where there are any."""
-    entries: dict[str, int] = {}
-    for name, path in files.items():
-        rules = [rule for transform in _load(path)["transforms"].values() for rule in transform["rules"]]
-        stem = name.removesuffix(".json")
-        entries[stem] = len(rules)
-        if unsupported := sum(rule["type"] not in SUPPORTED_RULE_TYPES for rule in rules):
-            entries[f"{stem} (unsupported)"] = unsupported
-    return dict(sorted(entries.items()))
-
-
-@dataclass(frozen=True)
-class AssetFormat:
-    check: Callable[[dict[str, Path]], None]
-    count: Callable[[dict[str, Path]], dict[str, int]]
-
-
-# Files the apps download as they are, e.g. the deinflection rules DaLang loads at startup
-ASSET_FORMATS = {
-    "yomitan-deinflection-rules": AssetFormat(_check_deinflection_rules, count_rules),
-}
-
-
-def get_asset_format(name: str) -> AssetFormat:
-    if name not in ASSET_FORMATS:
-        raise ValueError(f"Unknown asset format '{name}', use one of {list(ASSET_FORMATS)}")
-    return ASSET_FORMATS[name]
-
-
-def validate_assets(files: dict[str, Path], format: str) -> None:
-    """Validates the asset files (names mapped to paths) against the rules of `format`, raises on the first problem."""
-    if not files:
-        raise ValueError("No asset files")
-    get_asset_format(format).check(files)

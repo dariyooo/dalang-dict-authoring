@@ -17,14 +17,12 @@ from dalang_dict import (
     build_index,
     fetch,
     manifest_changed,
-    package_assets,
     package_dictionary,
     release_changed,
     release_notes,
     sources,
     update_sources,
     used_sources,
-    validate_assets,
     validate_dictionary_dir,
     write_banks,
 )
@@ -254,46 +252,69 @@ def _transforms(*rules: dict) -> dict:
 
 
 SUFFIX_RULE = _rule("suffix", inflected="た", base="る")
+TRANSFORMS = _transforms(SUFFIX_RULE, _rule("other", isInflected={}))
 
-# file name, content, expected error or None
+# files (archive name -> content), expected error or None
 DEINFLECTION_CASES = [
-    ("japanese-transforms.json", _transforms(SUFFIX_RULE, _rule("other", isInflected={})), None),
-    ("japanese.json", _transforms(SUFFIX_RULE), "-transforms.json"),
-    ("japanese-transforms.json", {"language": "ja", "conditions": {}}, "'transforms' is a required property"),
-    ("japanese-transforms.json", _transforms(_rule("regex")), "'regex' is not one of"),
-    ("japanese-transforms.json", _transforms(_rule("prefix", isInflected={})), "'inflected' is a required property"),
+    ({"index.json": INDEX, "japanese-transforms.json": TRANSFORMS}, None),
     (
-        "japanese-transforms.json",
-        _transforms(_rule("suffix", inflected="た", base="る", conditionsIn=["x"])),
+        {"index.json": INDEX, "japanese-transforms.json": TRANSFORMS, "korean-transforms.json": TRANSFORMS},
+        "exactly one",
+    ),
+    ({"index.json": INDEX}, "exactly one"),
+    ({"index.json": INDEX, "japanese.json": _transforms(SUFFIX_RULE)}, "-transforms.json"),
+    ({"index.json": INDEX, "japanese-transforms.json": TRANSFORMS, "readme.txt": ""}, "exactly one"),
+    ({"index.json": INDEX, "rules/japanese-transforms.json": TRANSFORMS}, "zip root"),
+    (
+        {"index.json": INDEX, "japanese-transforms.json": {"language": "ja", "conditions": {}}},
+        "'transforms' is a required property",
+    ),
+    ({"index.json": INDEX, "japanese-transforms.json": _transforms(_rule("regex"))}, "'regex' is not one of"),
+    (
+        {"index.json": INDEX, "japanese-transforms.json": _transforms(_rule("prefix", isInflected={}))},
+        "'inflected' is a required property",
+    ),
+    (
+        {
+            "index.json": INDEX,
+            "japanese-transforms.json": _transforms(_rule("suffix", inflected="た", base="る", conditionsIn=["x"])),
+        },
         "unknown conditions",
     ),
 ]
 
 
-@pytest.mark.parametrize(("name", "content", "error"), DEINFLECTION_CASES)
-def test_validate_deinflection_rules(tmp_path, name, content, error):
-    files = {name: _write(tmp_path / name, content)}
+@pytest.mark.parametrize(("files", "error"), DEINFLECTION_CASES)
+def test_validate_deinflection_rules(tmp_path, files, error):
+    for name, content in files.items():
+        _write(tmp_path / name, content)
     if error is None:
-        validate_assets(files, "yomitan-deinflection-rules")
+        validate_dictionary_dir(tmp_path, "dakanji-deinflection-rules")
     else:
         with pytest.raises(ValueError, match=error):
-            validate_assets(files, "yomitan-deinflection-rules")
+            validate_dictionary_dir(tmp_path, "dakanji-deinflection-rules")
 
 
-def test_package_assets_copies_files_and_counts_unsupported_rules(tmp_path, monkeypatch):
-    monkeypatch.setenv("DALANG_DICT_REVISION", "2026-11-24")
-    path = _write(tmp_path / "rules.json", _transforms(SUFFIX_RULE, _rule("other", isInflected={})))
-    out = tmp_path / "out"
-    paths = package_assets(
-        "rules", {"japanese-transforms.json": path}, "yomitan-deinflection-rules", sources={}, out_dir=out
+def test_package_deinflection_rules_sets_the_minimum_version_and_counts_rules(tmp_path):
+    zip_path = package_dictionary(
+        "japanese-transforms",
+        build_index("Rules", "owner/repo", "japanese-transforms"),
+        {},
+        extra_files={"japanese-transforms.json": _write(tmp_path / "rules.json", TRANSFORMS)},
+        sources={},
+        format="dakanji-deinflection-rules",
+        tmp_dir=tmp_path / "tmp",
+        out_dir=tmp_path / "out",
     )
-
-    assert paths == [out / "japanese-transforms.json"]
-    assert paths[0].read_bytes() == path.read_bytes()
-    manifest = json.loads((out / "rules.manifest.json").read_text(encoding="utf-8"))
-    assert manifest["revision"] == "2026-11-24"
-    assert manifest["entries"] == {"japanese-transforms": 2, "japanese-transforms (unsupported)": 1}
-    assert release_changed(out, tmp_path / "previous") == ["rules"]
+    with zipfile.ZipFile(zip_path) as zipf:
+        assert sorted(zipf.namelist()) == ["index.json", "japanese-transforms.json"]
+    out = tmp_path / "out"
+    assert (
+        json.loads((out / "japanese-transforms.index.json").read_text(encoding="utf-8"))["minimumDaLangVersion"]
+        == "4.0"
+    )
+    manifest = json.loads((out / "japanese-transforms.manifest.json").read_text(encoding="utf-8"))
+    assert (manifest["format"], manifest["entries"]) == ("dakanji-deinflection-rules", {"rules": 2})
 
 
 def test_validate_rejects_unknown_format(tmp_path):

@@ -125,8 +125,6 @@ jobs:
             echo "Release $TAG already exists, replacing it."
             gh release delete "$TAG" --repo "$REPO" --yes
           fi
-          # Asset releases (e.g. deinflection rules) have no zips, an unmatched glob would be passed on literally
-          shopt -s nullglob
           assets=(out/*.zip out/*.json)
           gh release create "$TAG" "${assets[@]}" --repo "$REPO" --title "$TAG" --verify-tag --latest \
             --notes-file tmp/release-notes.md --generate-notes
