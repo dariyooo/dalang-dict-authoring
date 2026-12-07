@@ -18,6 +18,7 @@ dictionary.zip
 ├── manual.pdf              # (Optional) Manual, see Manual section
 ├── manual.md               # (Optional) Manual, see Manual section
 ├── manual_icon.svg         # (Optional) Manual icon, see Manual section
+├── tag_bank_1.json         # (Optional) Yomitan-formatted definitions of the recordings' tags
 ├── entries.json            # Array of dictionary entries
 └── audios/                 # Audio folder (by convention)
     ├── audio_001.mp3

@@ -14,7 +14,7 @@
       },
       "kana": {
         "type": "string",
-        "description": "The word in kana, used as the term when kanji is empty. A recording of the word whose pronunciation says the same is read as it; another is read as its pronunciation in hiragana, `ー` kept. A subentry's recordings are read as it."
+        "description": "The word's reading (kana for Japanese), used as the term when kanji is empty. A recording of the word whose pronunciation says the same is read as it; another is read as its pronunciation in hiragana, `ー` kept. A subentry's recordings are read as it."
       },
       "accents": {
         "type": "array",
@@ -57,6 +57,11 @@
           "type": "boolean",
           "description": "True tags the recording `notStandardButPermissible`. Another type skips the entry."
         },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Tags of the recording (a speaker, a regional accent), stored beside `notStandardButPermissible`. They reference the definitions in the archive's Yomitan `tag_bank_*.json` files (schema: '../../yomitan/dictionary-tag-bank-v3-schema.json'); a name no tag bank defines is stored as a tag with no category. Another type skips the entry."
+        },
         "accent": {
           "type": "array",
           "description": "The accent phrases of one recording, in order. A compound's pattern is the parts' patterns joined and has no downstep position.",
@@ -71,16 +76,16 @@
       "properties": {
         "pronunciation": {
           "type": "string",
-          "description": "How the part is spoken, in katakana with its marks (`キ゚`, `ー`). The parts' pronunciations joined are stored and shown as written."
+          "description": "How the part is spoken, as the language writes it: for Japanese in katakana with its marks (`キ゚`, `ー`). The parts' pronunciations joined are stored and shown as written."
         },
         "pitchAccent": {
           "type": ["integer", "string"],
-          "description": "An integer is the downstep position (0 heiban), stored with the pattern computed from it, one letter per mora of the pronunciation. A string is the pattern, one `H` or `L` per mora of the pronunciation. A position past the morae, or a string of other letters or another length, stores no pitch: the recording is kept and the import warns once with the count. Another type skips the entry."
+          "description": "Japanese only. An integer is the downstep position (0 heiban), stored with the pattern computed from it, one letter per mora of the pronunciation. A string is the pattern, one `H` or `L` per mora of the pronunciation. A position past the morae, or a string of other letters or another length, stores no pitch: the recording is kept and the import warns once with the count. Another type skips the entry."
         },
         "silencedMora": {
           "type": "array",
           "items": { "type": "integer", "minimum": 1 },
-          "description": "The devoiced morae of the part, 1 being its first; stored as the recording's devoiced morae, counted over the whole accent. A mora below 1 or past the part's morae is not stored: the recording keeps its other devoiced morae and the import warns once with the count. Anything but a list of integers skips the entry."
+          "description": "Japanese only. The devoiced morae of the part, 1 being its first; stored as the recording's devoiced morae, counted over the whole accent. A mora below 1 or past the part's morae is not stored: the recording keeps its other devoiced morae and the import warns once with the count. Anything but a list of integers skips the entry."
         },
         "notStandardButPermissible": {
           "type": "boolean",
